@@ -3,7 +3,8 @@
       "0xe592427a0aece92de3edee1f18e0157c05861564": { "protocol": "UniswapV3", "category": "DEX", "role": "Router" },
       "0x1111111254fb6c44bac0bed2854e76f90643097d": { "protocol": "1inch", "category": "DEX", "role": "Router" },
       "0xF4B1486DD74D07706052A33d31d7c0AAFD0659E1": { "protocol": "Radiant", "category": "LENDING", "role": "Pool" },
-      "0x794a61358D6845594F94dc1DB02A252b5b4814aD": { "protocol": "Aave", "category": "LENDING", "role": "Pool" }
+      "0x794a61358D6845594F94dc1DB02A252b5b4814aD": { "protocol": "Aave", "category": "LENDING", "role": "Pool" },
+      "0xf92402bB795Fd7CD08fb83839689DB79099C8c9C": { "protocol": "Binance", "category": "CEX", "role": "Cex" }
     },
     "1": {
       "0x1111111254fb6c44bac0bed2854e76f90643097d": { "protocol": "1inch", "category": "DEX", "role": "Router" }

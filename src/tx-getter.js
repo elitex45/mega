@@ -17,13 +17,13 @@ import { categorizeTx, computeFeeFields } from "./classifier.js";
 // Hypersync endpoints (adjust if yours differ)
 const CHAINS = {
   // mainnets
-  ethereum: { chainId: 1, url: "http://eth.hypersync.xyz" },
-  polygon:  { chainId: 137, url: "http://polygon.hypersync.xyz" },
-  bsc:      { chainId: 56, url: "http://bsc.hypersync.xyz" },
-  avalanche:{ chainId: 43114, url: "http://avax.hypersync.xyz" },
+//   ethereum: { chainId: 1, url: "http://eth.hypersync.xyz" },
+//   polygon:  { chainId: 137, url: "http://polygon.hypersync.xyz" },
+//   bsc:      { chainId: 56, url: "http://bsc.hypersync.xyz" },
+//   avalanche:{ chainId: 43114, url: "http://avax.hypersync.xyz" },
   arbitrum: { chainId: 42161, url: "http://arbitrum.hypersync.xyz" },
-  optimism: { chainId: 10, url: "http://optimism.hypersync.xyz" },
-  base:     { chainId: 8453, url: "http://base.hypersync.xyz" }
+//   optimism: { chainId: 10, url: "http://optimism.hypersync.xyz" },
+//   base:     { chainId: 8453, url: "http://base.hypersync.xyz" }
 };
 
 // Concurrency knobs
@@ -141,12 +141,15 @@ async function fetchWalletOnChain(wallet, chainName, cfg) {
     const blocks = res.data?.blocks || [];
 
     // quick per-batch index of logs by tx hash
-    const logsByTx = new Map();
-    for (const lg of logs) {
-      const h = (lg.transactionHash || "").toLowerCase();
-      if (!logsByTx.has(h)) logsByTx.set(h, []);
-      logsByTx.get(h).push(lg);
-    }
+// quick per-batch index of logs by tx hash
+const logsByTx = new Map();
+for (const lg of logs) {
+  const th = (lg.transactionHash ?? lg.transactionHash ?? "").toLowerCase();
+  if (!th) continue;
+  if (!logsByTx.has(th)) logsByTx.set(th, []);
+  logsByTx.get(th).push(lg);
+}
+
 
     for (const tx of txs) {
       const hash = (tx.hash || "").toLowerCase();
@@ -185,9 +188,9 @@ async function fetchWalletOnChain(wallet, chainName, cfg) {
         transfers: classification.transfers,
         approvals: classification.approvals,   // <-- include approvals
         participants: Array.from(new Set([
-          tx.to?.toLowerCase(),
-          ...txLogs.map(l => l.address?.toLowerCase())
-        ].filter(Boolean)))
+            tx.to?.toLowerCase(),
+            ...txLogs.map(l => (l.address ?? l.Address ?? "").toLowerCase())
+          ].filter(Boolean)))          
       };
 
       batch.push(record);

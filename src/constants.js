@@ -67,3 +67,27 @@ export function decode1155BatchData(dataHex) {
     values: readArray(offVals).map(String),
   };
 }
+
+// Normalize any hex-ish input: ensure string, lowercase, ensure 0x prefix.
+export function normHex(x) {
+  if (x == null) return null;
+  let s = String(x);
+  if (!s.startsWith("0x") && !s.startsWith("0X")) s = "0x" + s;
+  return s.toLowerCase();
+}
+
+// Return the 64-nybble body (strip 0x, left-pad to 64 if needed)
+export function body64(x) {
+  const s = normHex(x);
+  if (!s) return null;
+  const raw = s.slice(2);              // drop 0x
+  if (raw.length >= 64) return raw.slice(-64);
+  return raw.padStart(64, "0");
+}
+
+// Topic equality that ignores 0x and casing (compares last 32 bytes)
+export function sameTopic(a, b) {
+  const A = body64(a);
+  const B = body64(b);
+  return A !== null && B !== null && A === B;
+}
