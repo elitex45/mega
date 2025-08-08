@@ -18,39 +18,62 @@ import {
   body64,
 } from "./constants.js";
 
-// Case-agnostic getter (topic0 vs Topic0)
+/* -------------------- robust field access helpers -------------------- */
+
+// Case-agnostic getter (topic0 vs Topic0; address vs Address; data vs Data)
 function g(obj, key) {
   if (!obj) return undefined;
   return obj[key] ?? obj[key[0].toUpperCase() + key.slice(1)];
 }
 
-// ---------- TRANSFERS ----------
+// Read a topic at index i from either topic{i}/Topic{i} or topics[i]/Topics[i]
+function getTopic(log, i) {
+  const direct = g(log, `topic${i}`);
+  if (direct != null) return direct;
+  const arr = log.topics ?? log.Topics;
+  if (Array.isArray(arr)) return arr[i] ?? null;
+  return null;
+}
+
+// Read data robustly
+function getData(log) {
+  return g(log, "data") ?? "0x";
+}
+
+// Read address robustly, lowercased
+function getAddr(log) {
+  return toLower(g(log, "address"));
+}
+
+/* -------------------------- TRANSFER PARSER -------------------------- */
+
 export function extractTransfer(rawLog) {
-  const address = toLower(g(rawLog, "address"));
-  const topic0  = g(rawLog, "topic0");
-  const topic1  = g(rawLog, "topic1");
-  const topic2  = g(rawLog, "topic2");
-  const topic3  = g(rawLog, "topic3");
-  const dataHex = normHex(g(rawLog, "data") || "0x");
+  const address = getAddr(rawLog);
+  const topic0  = getTopic(rawLog, 0);
+  const topic1  = getTopic(rawLog, 1);
+  const topic2  = getTopic(rawLog, 2);
+  const topic3  = getTopic(rawLog, 3);
+  const dataHex = normHex(getData(rawLog));
 
   if (!topic0) return null;
 
-  // ERC-20/721 Transfer have same topic0; split by where the amount/tokenId lives
+  // ERC-20 & ERC-721 share the same Transfer topic0
   if (sameTopic(topic0, T_ERC20_TRANSFER)) {
     const from = addrFromTopic(topic1);
     const to   = addrFromTopic(topic2);
 
-    // If topic3 is present and non-zero-ish AND data is empty/zero ⇒ treat as ERC-721
+    // Heuristic split:
+    // - ERC721: tokenId indexed in topic3 AND data is empty/zero
     const topic3Body = body64(topic3);
     const dataIsEmpty = dataHex === "0x" || body64(dataHex) === "0".repeat(64);
-    const topic3LooksSet = topic3Body && topic3Body !== "0".repeat(64);
+    const topic3LooksSet = !!topic3Body && topic3Body !== "0".repeat(64);
 
     if (topic3LooksSet && dataIsEmpty) {
       const tokenId = u256("0x" + topic3Body);
       return { kind: "ERC721", token: address, from, to, tokenId: tokenId.toString() };
     }
 
-    // Otherwise treat as ERC-20: amount in data
+    // Otherwise treat as ERC20: amount in data
     const amount = u256(dataHex);
     return { kind: "ERC20", token: address, from, to, amount: amount.toString() };
   }
@@ -62,7 +85,13 @@ export function extractTransfer(rawLog) {
     const to       = addrFromTopic(topic3);
     const id       = u256((dataHex || "").slice(0, 66) || "0x0");
     const value    = u256("0x" + (dataHex || "").slice(66));
-    return { kind: "ERC1155_SINGLE", token: address, operator, from, to, id: id.toString(), value: value.toString() };
+    return {
+      kind: "ERC1155_SINGLE",
+      token: address,
+      operator, from, to,
+      id: id.toString(),
+      value: value.toString(),
+    };
   }
 
   // ERC-1155 TransferBatch
@@ -77,41 +106,63 @@ export function extractTransfer(rawLog) {
   return null;
 }
 
-// ---------- APPROVALS ----------
+/* --------------------------- APPROVAL PARSER -------------------------- */
+
 export function extractApproval(rawLog) {
-  const address = toLower(g(rawLog, "address"));
-  const topic0  = g(rawLog, "topic0");
-  const topic1  = g(rawLog, "topic1");
-  const topic2  = g(rawLog, "topic2");
-  const dataHex = normHex(g(rawLog, "data") || "0x");
+  const address = getAddr(rawLog);
+  const topic0  = getTopic(rawLog, 0);
+  const topic1  = getTopic(rawLog, 1);
+  const topic2  = getTopic(rawLog, 2);
+  const dataHex = normHex(getData(rawLog));
 
   if (!topic0) return null;
 
+  // ERC20 & ERC721 Approval(address,address,uint256)
   if (sameTopic(topic0, T_ERC20_APPROVAL) || sameTopic(topic0, T_ERC721_APPROVAL)) {
     const owner   = addrFromTopic(topic1);
     const spender = addrFromTopic(topic2);
     const value   = u256(dataHex);
-    return { kind: "APPROVAL", standard: "ERC20_OR_721", token: address, owner, spender, value: value.toString() };
+    return {
+      kind: "APPROVAL",
+      standard: "ERC20_OR_721",
+      token: address,
+      owner, spender,
+      value: value.toString(),
+    };
   }
 
+  // ERC1155 ApprovalForAll(address,address,bool)
   if (sameTopic(topic0, T_ERC1155_APPROVAL_FOR_ALL)) {
     const owner    = addrFromTopic(topic1);
     const operator = addrFromTopic(topic2);
     const approved = u256(dataHex) !== 0n;
-    return { kind: "APPROVAL_FOR_ALL", standard: "ERC1155", token: address, owner, operator, approved };
+    return {
+      kind: "APPROVAL_FOR_ALL",
+      standard: "ERC1155",
+      token: address,
+      owner, operator, approved,
+    };
   }
 
   return null;
 }
 
-// Heuristic approve(address,uint256) by selector
+/* ---------------------- approve() selector fallback ------------------- */
+
 export function parseApproveFromInput(tx) {
   const input = normHex(tx.input ?? tx.Input ?? null);
   if (!startsWith(input, SELECTOR_APPROVE)) return null;
   const spender = "0x" + body64(wordAt(input, 0)).slice(-40);
   const amount  = u256(wordAt(input, 1));
-  return { kind: "APPROVE_CALL", token: toLower(tx.to), spender: toLower(spender), amount: amount.toString() };
+  return {
+    kind: "APPROVE_CALL",
+    token: toLower(tx.to), // approve is called on the token contract
+    spender: toLower(spender),
+    amount: amount.toString(),
+  };
 }
+
+/* ------------------------ TX categorization glue ---------------------- */
 
 export function categorizeTx(tx, txLogs, addressTags, chainId) {
   const labels = new Set();
@@ -124,7 +175,7 @@ export function categorizeTx(tx, txLogs, addressTags, chainId) {
     labels.add("ETH_TRANSFER");
   }
 
-  // Transfers + Approvals
+  // Transfers + Approvals from logs
   for (const lg of txLogs) {
     const t = extractTransfer(lg);
     if (t) {
@@ -143,7 +194,7 @@ export function categorizeTx(tx, txLogs, addressTags, chainId) {
     }
   }
 
-  // Fallback: approve() by selector
+  // Fallback: approve() by selector (in case token didn't emit Approval event)
   const approveCall = parseApproveFromInput(tx);
   if (approveCall) {
     approvals.push(approveCall);
@@ -156,11 +207,10 @@ export function categorizeTx(tx, txLogs, addressTags, chainId) {
   const tagBook = {};
   for (const [k, v] of Object.entries(rawTags)) tagBook[k.toLowerCase()] = v;
 
-  const participants = new Set([
-    toLower(tx.from),
-    toLower(tx.to),
-    ...txLogs.map((l) => toLower(g(l, "address"))),
-  ].filter(Boolean));
+  // Participants: include sender, receiver, and all log addresses
+  const participants = new Set(
+    [toLower(tx.from), toLower(tx.to), ...txLogs.map((l) => toLower(g(l, "address")))].filter(Boolean)
+  );
 
   for (const addr of participants) {
     const tag = tagBook[addr];
@@ -171,11 +221,12 @@ export function categorizeTx(tx, txLogs, addressTags, chainId) {
     labels: Array.from(labels),
     assets: Array.from(assets),
     transfers,
-    approvals
+    approvals,
   };
 }
 
-// Fees unchanged
+/* ---------------------------- fee fields ------------------------------ */
+
 export function computeFeeFields(tx) {
   const gasUsed = tx.gasUsed ?? tx.receiptGasUsed ?? null;
   const effGasPrice = tx.effectiveGasPrice ?? null;
@@ -189,6 +240,6 @@ export function computeFeeFields(tx) {
     effectiveGasPrice: effGasPrice ?? null,
     gasUsed: gasUsed ?? null,
     l1Fee,
-    feeWei
+    feeWei,
   };
 }

@@ -34,10 +34,12 @@ return "0x" + hex.slice(start, start + 64);
 // quick utils
 export const toLower = (s) => (typeof s === "string" ? s.toLowerCase() : s);
 
-// parse last 20 bytes of a topic into an address
-export function addrFromTopic(topicHex) {
-  if (!topicHex || topicHex.length < 66) return null;
-  return "0x" + topicHex.slice(-40);
+// NEW: robust address extraction from topic (last 20 bytes of 32-byte topic)
+export function addrFromTopic(topic) {
+  const b = body64(topic);               // 64 nybbles
+  if (!b) return null;
+  const last40 = b.slice(-40);           // last 20 bytes
+  return "0x" + last40;
 }
 
 export function u256(hex) {

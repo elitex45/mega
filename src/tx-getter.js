@@ -128,6 +128,8 @@ async function fetchWalletOnChain(wallet, chainName, cfg) {
   const stream = await client.stream(query, {});
   let batch = [];
   const t0 = Date.now();
+  const DEBUG_TX_HASH = "0x881babe34f9fdee84ae0a3b5fa413c410e7d7499e1f7082ab1e71f2f8e4f266d".toLowerCase(); // <-- your problem tx
+
 
   while (true) {
     const res = await stream.recv();
@@ -140,69 +142,105 @@ async function fetchWalletOnChain(wallet, chainName, cfg) {
     const logs = res.data?.logs || [];
     const blocks = res.data?.blocks || [];
 
-    // quick per-batch index of logs by tx hash
-// quick per-batch index of logs by tx hash
-const logsByTx = new Map();
-for (const lg of logs) {
-  const th = (lg.transactionHash ?? lg.transactionHash ?? "").toLowerCase();
-  if (!th) continue;
-  if (!logsByTx.has(th)) logsByTx.set(th, []);
-  logsByTx.get(th).push(lg);
-}
-
-
-    for (const tx of txs) {
-      const hash = (tx.hash || "").toLowerCase();
-      const txLogs = logsByTx.get(hash) || [];
-
-      // choose the closest block timestamp if present
-      // (JoinLogs batches may include multiple blocks; blocks[0] is usually fine,
-      // but we’ll try exact match by blockNumber if we have it)
-      let ts = null;
-      if (blocks?.length) {
-        const match = blocks.find(b => String(b.number) === String(tx.blockNumber));
-        ts = match?.timestamp ?? blocks[0]?.timestamp ?? null;
-      }
-
-      // Minimal classification & features
-      const classification = categorizeTx(tx, txLogs, addressTags, cfg.chainId);
-      const fee = computeFeeFields(tx);
-
-      // Final compact record (one line)
-      const record = {
-        chain: chainName,
-        chainId: cfg.chainId,
-        blockNumber: tx.blockNumber,
-        blockTimestamp: ts,
-        tx: {
-          hash: tx.hash,
-          from: tx.from,
-          to: tx.to,
-          value: tx.value,
-          status: tx.status,
-          index: tx.transactionIndex
-        },
-        fee: computeFeeFields(tx),
-        labels: classification.labels,
-        assets: classification.assets,
-        transfers: classification.transfers,
-        approvals: classification.approvals,   // <-- include approvals
-        participants: Array.from(new Set([
-            tx.to?.toLowerCase(),
-            ...txLogs.map(l => (l.address ?? l.Address ?? "").toLowerCase())
-          ].filter(Boolean)))          
-      };
-
-      batch.push(record);
-      if (batch.length >= BATCH_SIZE) {
-        appendNDJSON(outFile, batch);
-        wrote += batch.length;
-        writeState(wallet, chainName, { fromBlock: query.fromBlock, wrote });
-        batch = [];
-        const dt = ((Date.now() - t0) / 1000).toFixed(1);
-        console.log(`[${wallet} | ${chainName}] wrote=${wrote} (elapsed ${dt}s)`);
-      }
+      // DEBUG: dump logs for target tx
+  for (const lg of logs) {
+    const th = (lg.transactionHash || lg.TransactionHash || "").toLowerCase();
+    if (th === DEBUG_TX_HASH) {
+      console.log("RAW LOG for target tx:", JSON.stringify(lg, (_k, v) =>
+        typeof v === "bigint" ? v.toString() : v, 2));
     }
+  }
+
+    const toDecStr = (v) => {
+        if (v === null || v === undefined || v === "") return "";
+        if (typeof v === "number") return String(v);
+        const s = String(v);
+        // hex like 0x1a
+        if (s.startsWith("0x") || s.startsWith("0X")) {
+          try { return String(BigInt(s)); } catch { return s; }
+        }
+        // decimal string already
+        return s;
+      };
+      
+      const getLog = (lg, k) => lg[k] ?? lg[k[0].toUpperCase() + k.slice(1)];
+      
+      const buildKey = ({ hash, blockNumber, transactionIndex }) => {
+        const h = (hash || "").toLowerCase();
+        if (h) return h;
+        const bn = toDecStr(blockNumber);
+        const ti = toDecStr(transactionIndex);
+        return (bn && ti) ? `${bn}:${ti}` : "";
+      };
+      
+      // index logs
+      const logsByTx = new Map();
+      for (const lg of logs) {
+        const key = buildKey({
+          hash: getLog(lg, "transactionHash"),
+          blockNumber: getLog(lg, "blockNumber"),
+          transactionIndex: getLog(lg, "transactionIndex"),
+        });
+        if (!key) continue;
+        if (!logsByTx.has(key)) logsByTx.set(key, []);
+        logsByTx.get(key).push(lg);
+      }
+      
+      for (const tx of txs) {
+        const key = buildKey({
+          hash: tx.hash,
+          blockNumber: tx.blockNumber,
+          transactionIndex: tx.transactionIndex,
+        });
+        const txLogs = key ? (logsByTx.get(key) || []) : [];
+      
+        // pick a timestamp: exact block match if present, else first in batch
+        let ts = null;
+        if (blocks?.length) {
+          const bnTx = toDecStr(tx.blockNumber);
+          const match = blocks.find(b => toDecStr(b.number) === bnTx);
+          ts = match?.timestamp ?? blocks[0]?.timestamp ?? null;
+        }
+      
+        const classification = categorizeTx(tx, txLogs, addressTags, cfg.chainId);
+        const fee = computeFeeFields(tx);
+      
+        const record = {
+          chain: chainName,
+          chainId: cfg.chainId,
+          blockNumber: tx.blockNumber,
+          blockTimestamp: ts,
+          tx: {
+            hash: tx.hash,
+            from: tx.from,
+            to: tx.to,
+            value: tx.value,
+            status: tx.status,
+            index: tx.transactionIndex,
+          },
+          fee,
+          labels: classification.labels,
+          assets: classification.assets,
+          transfers: classification.transfers,
+          approvals: classification.approvals,
+          participants: Array.from(new Set([
+            tx.from?.toLowerCase(),
+            tx.to?.toLowerCase(),
+            ...txLogs.map(l => (getLog(l, "address") || "").toLowerCase())
+          ].filter(Boolean))),
+        };
+      
+        batch.push(record);
+        if (batch.length >= BATCH_SIZE) {
+          appendNDJSON(outFile, batch);
+          wrote += batch.length;
+          writeState(wallet, chainName, { fromBlock: query.fromBlock, wrote });
+          batch = [];
+          const dt = ((Date.now() - t0) / 1000).toFixed(1);
+          console.log(`[${wallet} | ${chainName}] wrote=${wrote} (elapsed ${dt}s)`);
+        }
+      }
+
 
     if (res.nextBlock) {
       query.fromBlock = res.nextBlock;
