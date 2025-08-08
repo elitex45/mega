@@ -17,11 +17,11 @@ import { categorizeTx, computeFeeFields } from "./classifier.js";
 // Hypersync endpoints (adjust if yours differ)
 const CHAINS = {
   // mainnets
-//   ethereum: { chainId: 1, url: "http://eth.hypersync.xyz" },
+  ethereum: { chainId: 1, url: "http://eth.hypersync.xyz" },
 //   polygon:  { chainId: 137, url: "http://polygon.hypersync.xyz" },
 //   bsc:      { chainId: 56, url: "http://bsc.hypersync.xyz" },
 //   avalanche:{ chainId: 43114, url: "http://avax.hypersync.xyz" },
-  arbitrum: { chainId: 42161, url: "http://arbitrum.hypersync.xyz" },
+//   arbitrum: { chainId: 42161, url: "http://arbitrum.hypersync.xyz" },
 //   optimism: { chainId: 10, url: "http://optimism.hypersync.xyz" },
 //   base:     { chainId: 8453, url: "http://base.hypersync.xyz" }
 };

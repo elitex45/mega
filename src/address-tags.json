@@ -7,7 +7,8 @@
       "0xf92402bB795Fd7CD08fb83839689DB79099C8c9C": { "protocol": "Binance", "category": "CEX", "role": "Cex" }
     },
     "1": {
-      "0x1111111254fb6c44bac0bed2854e76f90643097d": { "protocol": "1inch", "category": "DEX", "role": "Router" }
+      "0x1111111254fb6c44bac0bed2854e76f90643097d": { "protocol": "1inch", "category": "DEX", "role": "Router" },
+      "0xC36442b4a4522E871399CD717aBDD847Ab11FE88": { "protocol": "UniswapV3", "category": "DEX", "role": "LP" }
     }
   }
   
