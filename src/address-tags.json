@@ -1,0 +1,10 @@
+{
+    "42161": {
+      "0xe592427a0aece92de3edee1f18e0157c05861564": { "protocol": "UniswapV3", "category": "DEX", "role": "Router" },
+      "0x1111111254fb6c44bac0bed2854e76f90643097d": { "protocol": "1inch", "category": "DEX", "role": "Router" }
+    },
+    "1": {
+      "0x1111111254fb6c44bac0bed2854e76f90643097d": { "protocol": "1inch", "category": "DEX", "role": "Router" }
+    }
+  }
+  

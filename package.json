@@ -1,0 +1,8 @@
+{
+  "name": "tx-labeler",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "run": "node src/tx-getter.js"
+  }
+}
