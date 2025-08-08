@@ -105,7 +105,8 @@ async function fetchWalletOnChain(wallet, chainName, cfg) {
         TransactionField.L1Fee,             // L2s only
         TransactionField.BlockNumber,
         TransactionField.TransactionIndex,
-        TransactionField.Status
+        TransactionField.Status,
+        TransactionField.Input,
       ],
       log: [
         LogField.Address,
@@ -120,7 +121,7 @@ async function fetchWalletOnChain(wallet, chainName, cfg) {
       ],
     },
     // Join logs that belong to matched transactions (fast + simple)
-    joinMode: JoinMode.JoinLogs,
+    joinMode: JoinMode.JoinAll,
   };
 
   console.log(`[${wallet} | ${chainName}] fromBlock=${fromBlock}`);
@@ -178,11 +179,11 @@ async function fetchWalletOnChain(wallet, chainName, cfg) {
           status: tx.status,
           index: tx.transactionIndex
         },
-        fee,                        // gasPrice/effectiveGasPrice/gasUsed/l1Fee/feeWei
+        fee: computeFeeFields(tx),
         labels: classification.labels,
         assets: classification.assets,
         transfers: classification.transfers,
-        // lightweight context
+        approvals: classification.approvals,   // <-- include approvals
         participants: Array.from(new Set([
           tx.to?.toLowerCase(),
           ...txLogs.map(l => l.address?.toLowerCase())

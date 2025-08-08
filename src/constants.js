@@ -8,6 +8,29 @@ export const T_ERC1155_SINGLE =
 export const T_ERC1155_BATCH  =
   "0x4a39dc06d4c0dbc64b70af90fd698a233a518aa5d07e595d983b8c0526c8f7fb";
 
+  // --- add these topic0 constants ---
+export const T_ERC20_APPROVAL =
+"0x8c5be1e5ebec7d5bd14f71427d1e84f3dd0314c0f7b2291e5b200ac8c7c3b925"; // Approval(address,address,uint256)
+export const T_ERC721_APPROVAL =
+T_ERC20_APPROVAL; // same signature
+export const T_ERC1155_APPROVAL_FOR_ALL =
+"0x17307eab39ab6107e8899845ad3d59bd9653f200f220920489ca2b5937696c31"; // ApprovalForAll(address,address,bool)
+
+// --- simple hex helpers for calldata parsing ---
+export const startsWith = (hex, prefix) =>
+typeof hex === "string" && hex.toLowerCase().startsWith(prefix.toLowerCase());
+
+// approve(address,uint256) selector
+export const SELECTOR_APPROVE = "0x095ea7b3";
+
+// parse 32-byte word at index (0-based after selector)
+export function wordAt(inputHex, i) {
+const hex = (inputHex || "0x").slice(2);
+const start = 8 /*selector*/ + i * 64;
+return "0x" + hex.slice(start, start + 64);
+}
+
+
 // quick utils
 export const toLower = (s) => (typeof s === "string" ? s.toLowerCase() : s);
 
