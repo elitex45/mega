@@ -8,7 +8,8 @@
     },
     "1": {
       "0x1111111254fb6c44bac0bed2854e76f90643097d": { "protocol": "1inch", "category": "DEX", "role": "Router" },
-      "0xC36442b4a4522E871399CD717aBDD847Ab11FE88": { "protocol": "UniswapV3", "category": "DEX", "role": "LP" }
+      "0xC36442b4a4522E871399CD717aBDD847Ab11FE88": { "protocol": "UniswapV3", "category": "DEX", "role": "LP" },
+      "0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67": { "protocol": "Safe", "category": "MULTISIG", "role": "Multisig" }
     }
   }
   

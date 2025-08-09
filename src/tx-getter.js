@@ -18,12 +18,12 @@ import { categorizeTx, computeFeeFields } from "./classifier.js";
 const CHAINS = {
   // mainnets
   ethereum: { chainId: 1, url: "http://eth.hypersync.xyz" },
-//   polygon:  { chainId: 137, url: "http://polygon.hypersync.xyz" },
+  polygon:  { chainId: 137, url: "http://polygon.hypersync.xyz" },
 //   bsc:      { chainId: 56, url: "http://bsc.hypersync.xyz" },
 //   avalanche:{ chainId: 43114, url: "http://avax.hypersync.xyz" },
-//   arbitrum: { chainId: 42161, url: "http://arbitrum.hypersync.xyz" },
+  arbitrum: { chainId: 42161, url: "http://arbitrum.hypersync.xyz" },
 //   optimism: { chainId: 10, url: "http://optimism.hypersync.xyz" },
-//   base:     { chainId: 8453, url: "http://base.hypersync.xyz" }
+  base:     { chainId: 8453, url: "http://base.hypersync.xyz" }
 };
 
 // Concurrency knobs
@@ -39,7 +39,7 @@ const wallets = JSON.parse(fs.readFileSync("wallets.json", "utf-8"))
   .map((w) => w.toLowerCase());
 
 // Address tags for DeFi labeling
-const addressTags = JSON.parse(fs.readFileSync("src/address-tags.json", "utf-8"));
+const addressTags = JSON.parse(fs.readFileSync("src/address-tags-all.json", "utf-8"));
 
 // -------------- Helpers ----------------
 function ensureDirs(wallet, chain) {
@@ -220,6 +220,10 @@ async function fetchWalletOnChain(wallet, chainName, cfg) {
           },
           fee,
           labels: classification.labels,
+          labelDetails: {
+            byCategory: classification.tagMatchesByCategory,
+            matches: classification.tagMatches,
+          },
           assets: classification.assets,
           transfers: classification.transfers,
           approvals: classification.approvals,

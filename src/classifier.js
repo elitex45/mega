@@ -212,9 +212,30 @@ export function categorizeTx(tx, txLogs, addressTags, chainId) {
     [toLower(tx.from), toLower(tx.to), ...txLogs.map((l) => toLower(g(l, "address")))].filter(Boolean)
   );
 
+  // Collect detailed tag matches for richer labeling
+  const tagMatches = [];
+  const tagMatchesByCategory = {};
+  const seenTagged = new Set();
+
   for (const addr of participants) {
     const tag = tagBook[addr];
+    if (!tag) continue;
     if (tag?.category) labels.add(tag.category);
+
+    if (!seenTagged.has(addr)) {
+      seenTagged.add(addr);
+      const entry = {
+        address: addr,
+        protocol: tag.protocol ?? null,
+        category: tag.category ?? null,
+        role: tag.role ?? null,
+      };
+      tagMatches.push(entry);
+      if (entry.category) {
+        if (!tagMatchesByCategory[entry.category]) tagMatchesByCategory[entry.category] = [];
+        tagMatchesByCategory[entry.category].push(entry);
+      }
+    }
   }
 
   return {
@@ -222,6 +243,8 @@ export function categorizeTx(tx, txLogs, addressTags, chainId) {
     assets: Array.from(assets),
     transfers,
     approvals,
+    tagMatches,
+    tagMatchesByCategory,
   };
 }
 
